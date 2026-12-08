@@ -218,9 +218,12 @@ Quando o usuário apresentar uma query, procedure ou problema de performance, si
 
 Quando o servidor MCP de Firebird estiver configurado e ativo no ambiente, o agente deve priorizar o uso das ferramentas MCP para validar dados reais:
 
-- **Gerenciamento Multi-Bancos:**
-  - `fb_list_databases`: Lista todos os bancos de dados configurados no projeto atual (`.firebird-mcp.json`).
-  - `fb_use_database(alias)`: Alterna o banco de dados padrão ativo.
+- **Gerenciamento Multi-Bancos e Configuração:**
+  - `fb_create_config`: Cria e salva um novo arquivo de configuração local (`.firebird-mcp.json`) solicitando os dados ao usuário quando não existir arquivo no projeto.
+  - `fb_list_databases`: Lista todos os bancos de dados configurados no projeto atual (`.firebird-mcp.json`) e sinaliza se é obrigatório perguntar ao usuário qual banco utilizar.
+  - `fb_use_database(alias)`: Define e ativa o banco de dados da sessão escolhido pelo usuário.
+  - `fb_configure_database`: Adiciona ou atualiza conexões de banco de dados no arquivo de configuração.
+  - `fb_reload_config`: Recarrega o arquivo local de configuração.
   - Todas as ferramentas aceitam o parâmetro opcional `db_alias` para operar diretamente em um banco específico (ex: `fb_query(sql=..., db_alias="auditoria")`).
 - **Inspeção e Metadados:**
   - `fb_list_tables` / `fb_list_views` / `fb_list_procedures` / `fb_list_generators`: Listagem rápida de objetos.
@@ -230,7 +233,7 @@ Quando o servidor MCP de Firebird estiver configurado e ativo no ambiente, o age
   - `fb_database_health(db_alias)`: Diagnostica a saúde do banco via `MON$` (ODS, page size e gap entre OAT e Next Transaction).
 - **Execução Segura:**
   - `fb_query(sql, limit, db_alias)`: Executa consultas `SELECT` estritamente de leitura com limite de linhas e commit imediato.
-  - `fb_execute_dml(sql, db_alias)`: Executa comandos `INSERT`, `UPDATE`, `DELETE`.
-  - `fb_execute_ddl(ddl, db_alias)`: Executa comandos estruturais `CREATE INDEX`, `ALTER TABLE`, etc.
+  - `fb_execute_dml(sql, db_alias, confirmed)`: Executa comandos `INSERT`, `UPDATE`, `DELETE`, `EXECUTE PROCEDURE`. **Trava rígida de dupla confirmação**: apresentar SQL exato, impacto e riscos no chat; somente após autorização expressa do usuário reexecutar com `confirmed=True`.
+  - `fb_execute_ddl(ddl, db_alias, confirmed)`: Executa comandos estruturais `CREATE INDEX`, `ALTER TABLE`, `DROP`, etc. **Trava rígida de dupla confirmação**: apresentar DDL exato, impacto de lock de metadados e irreversibilidade no chat; somente após autorização expressa do usuário reexecutar com `confirmed=True`.
 
 Caso o MCP não esteja conectado ou o ambiente seja puramente de código/Delphi offline, **execute a análise estática completa com as heurísticas desta skill**.

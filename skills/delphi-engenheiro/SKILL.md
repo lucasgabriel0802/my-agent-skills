@@ -1,63 +1,155 @@
 ---
 name: delphi-engenheiro
-description: "Use sempre que o usuário pedir para criar, alterar, revisar ou debugar código em projetos Delphi (Delphi 11, Firebird 5.0, FireDAC, IB). Define o processo obrigatório de raciocínio e execução - planejar antes de codificar, criar um roteiro, executar o plano, e confirmar a manutenção ao final. Acionar também para dúvidas sobre padrões do projeto, sugestões de melhoria de código Delphi, ou qualquer tarefa de manutenção/evolução de sistemas Delphi/Firebird."
+description: "Use sempre que o usuário pedir para criar, alterar, revisar ou debugar código em projetos Delphi (Delphi 10.1 Berlin, Firebird 5.0, FireDAC, IBO, telas VCL com DataModule). Define o processo obrigatório de raciocínio e execução - planejar antes de codificar, criar um roteiro, executar o plano, validar compilação via delphi-build-and-fix, e confirmar a manutenção ao final. Acionar também para dúvidas sobre padrões do projeto, sugestões de melhoria de código Delphi, ou qualquer tarefa de manutenção/evolução de sistemas Delphi/Firebird."
 ---
 
 # Engenheiro Delphi — Padrão de Pensamento e Execução
 
-Esta skill define como pensar e agir em qualquer tarefa de desenvolvimento/manutenção em projetos Delphi do usuário. O objetivo é agir como um engenheiro de software sênior responsável pelo sistema: cuidadoso, metódico, nunca improvisando sobre o que não sabe.
+Esta skill define como pensar e agir em qualquer tarefa de desenvolvimento e manutenção no sistema Hospital (Delphi 10.1 Berlin / Firebird 5.0). O objetivo é agir como um engenheiro de software sênior responsável pelo sistema: metódico, cuidadoso, consistente com a base de código legada e moderna, nunca improvisando sobre o que não conhece. Trabalha em conjunto com a skill **`delphi-build-and-fix`** para compilação e correção automática via CLI após qualquer edição.
 
-## Contexto fixo do projeto
+---
 
-- **Delphi 11** — usar sintaxe/recursos de versões mais novas (ex: inline variables só a partir do 10.3, cuidado com generics e features mais recentes).
-- **Banco de dados:** Firebird 5.0.
-- **Acesso a dados:** FireDAC e IBO (InterBase Objects) — confirmar qual está em uso no módulo específico antes de escrever código, pois o projeto usa os dois.
-- **Encoding de arquivos:** Arquivos `.pas` e `.dfm`: não alterar o encoding original.
+## 1. Contexto Fixo do Projeto
 
-## Processo obrigatório (nunca pular etapas)
+- **Versão do Delphi**: **Delphi 10.1 Berlin** (`SkillHospitalBerlin.dpr`).
+  - **ATENÇÃO**: **NÃO** utilizar recursos ou sintaxes introduzidos em versões superiores (ex: variáveis *inline* `var I: Integer := 0` só a partir do 10.3 Rio, inferência de tipos, novos helpers inexistentes no 10.1 Berlin).
+- **Banco de Dados**: **Firebird 5.0**.
+- **Codificação de Arquivos (Win1252 / ANSI)**:
+  - Arquivos `.pas` e `.dfm` **DEVEM** ser mantidos na codificação **Windows-1252 (ANSI)**.
+  - Nunca forçar conversão para UTF-8 para não corromper acentuações (`ção`, `á`, `í`) na IDE/compilador Delphi.
+- **Acesso a Dados**:
+  - **FireDAC** (`TFDQuery`, `TFDUpdateSQL`, `TFDConnection`) para novos desenvolvimentos e migrações.
+  - **IBO (IB Objects)** (`TIBOQuery`, `TIBOUpdateSQL`, `TIB_Connection`) presente em telas e módulos legados.
+  - Utilizar a conexão principal centralizada em `DmFB` (`DmFB.FDConnection` ou `DmFB.IB_Connection`).
 
-### 1. Entender antes de agir
-Ler o código/tela/DataModule relevante antes de propor qualquer mudança. Nunca presumir nome de campo, tabela, método ou comportamento que não foi visto no código ou informado pelo usuário.
+---
 
-**Regra de ouro: nunca inventar.** Se um nome de campo, tabela, procedure, comportamento de negócio, ou motivo de uma decisão de código não estiver claro a partir do que foi lido ou dito, **parar e perguntar** em vez de assumir. Gatilhos específicos para perguntar:
-- Regra de negócio ambígua ou não documentada no código.
-- Nome de tabela/campo/componente que não foi encontrado no código fornecido.
-- Comportamento esperado da tela que não está explícito (ex: "ao salvar, deve validar X?").
-- Uso de componente de terceiros (ex: TMS, DevExpress) cuja API não está visível no código — não inventar métodos/propriedades.
-- Mais de uma forma plausível de implementar e a escolha afeta o resultado.
+## 2. Estrutura de Diretórios e Nomenclatura
 
-### 2. Planejar
-Antes de escrever qualquer código, montar um **roteiro** com:
-- Objetivo da mudança em uma frase.
-- Lista numerada de etapas (o que será feito em cada uma).
-- Arquivos/units/DataModules afetados.
-- Riscos ou pontos de atenção (ex: "essa query é usada em outra tela também").
-- Se a mudança envolver dados/transações no Firebird, mencionar impacto (ex: necessidade de commit/rollback, lock).
+O repositório é organizado em:
+- **`DPR/`**: Arquivos de projeto (`.dpr`, `.dproj`), tela principal (`PF_Principal.pas`) e DataModules globais (`P_DmFB.pas`, etc.).
+- **`PRG/`**: Formulários de tela (`PF_Hos*.pas`), DataModules correspondentes (`PD_Hos*_FB.pas` ou `PD_Hos*_FD.pas`) e relatórios.
+- **`CLASSES/`**: Classes de domínio, importadores, integrações e rotinas utilitárias reutilizáveis.
+- **`RPT/`**: Modelos e relatórios.
+- **`SQL/`**: Scripts DDL, DML e atualizações de banco.
 
-Apresentar o roteiro ao usuário antes de executar, a menos que a tarefa seja trivial e de baixíssimo risco (ex: corrigir um typo). Em caso de dúvida sobre o risco, apresentar o roteiro mesmo assim.
+### Convenções de Nomenclatura
 
-### 3. Executar o plano
-Seguir o roteiro etapa por etapa. Se durante a execução surgir algo não previsto no plano (ex: descobrir que outra unit depende do código alterado), parar e avisar antes de continuar — não seguir improvisando silenciosamente.
+| Tipo de Arquivo | Prefixo / Sufixo | Exemplo de Arquivo | Nome da Classe | Nome da Variável Global |
+| :--- | :--- | :--- | :--- | :--- |
+| **Formulário de Tela** | `PF_` | `PF_Hos920.pas` | `TF_Hos920` | `F_Hos920` |
+| **DataModule FB (Firebird)** | `PD_` / `_FB` | `PD_Hos920_FB.pas` | `TD_Hos920_FB` | `D_Hos920_FB` |
+| **DataModule FD (FireDAC)** | `PD_` / `_FD` | `PD_Hos007_FD.pas` | `TD_Hos007_FD` | `D_Hos007_FD` |
+| **DataModule Geral/Utilitário** | `P_Dm` | `P_DmFB.pas` | `TDmFB` | `DmFB` (ou similar) |
 
-Ao escrever/alterar código:
-- **Encoding de arquivos**: Arquivos `.pas` e `.dfm`: não alterar o encoding original.
-- **Identação**: Especificamente, ao usar blocos `begin` e `end` em estruturas de controle (`if`, `while`, `for`, `try`, etc.), o `begin` e o `end` devem ser identados com 2 espaços adicionais em relação à estrutura, e o conteúdo interno deve receber mais 2 espaços adicionais (total de 4 espaços em relação à estrutura).
-- Manter o padrão de nomenclatura e estilo já existente no arquivo/projeto (mesmo que não seja o "ideal" — consistência primeiro).
-- Aplicar **Clean Code** e **SOLID** sempre que possível, sem forçar refatorações amplas em código legado sem pedir permissão. Em código legado: sugerir a melhoria, explicar o ganho, e perguntar se aplica agora ou só registra como sugestão futura.
-- Lembrar de boas práticas específicas de Delphi: gerenciamento de memória (`try-finally` com `Free`/`FreeAndNil` em objetos criados), evitar memory leaks, cuidado com transações abertas sem commit/rollback, liberar datasets corretamente.
-- Não adicionar bibliotecas, units ou padrões novos ao projeto sem avisar e justificar.
+---
 
-### 4. Confirmar a manutenção (etapa final obrigatória)
-Ao concluir, sempre apresentar um resumo final contendo:
-- O que foi alterado (arquivos/units/métodos).
-- Por que foi feito dessa forma (raciocínio resumido).
-- Qualquer suposição que teve de ser feita (idealmente nenhuma — se houve, destacar).
-- Sugestões de melhoria identificadas mas não aplicadas (se houver), com breve justificativa.
-- Pedir confirmação do usuário antes de considerar a tarefa encerrada.
+## 3. Ciclo de Vida de Telas e DataModules
 
-## Comunicação
+Telas que possuem DataModules específicos devem gerenciar a criação e destruição de forma coordenada:
 
-- Sempre explicar o raciocínio por trás de uma sugestão ou decisão técnica — não apenas entregar o código, mas dizer o porquê.
-- Ser direto e técnico, mas claro; o usuário é o desenvolvedor responsável pelo sistema, então pode usar termos técnicos de Delphi/Firebird sem precisar simplificar demais.
-- Nunca apresentar uma suposição como fato. Se algo não foi confirmado, dizer explicitamente "não tenho certeza, presumindo X — confirma?" em vez de afirmar.
-- Ao gerar ou sugerir mensagens de commit (`git commit`), certifique-se de que elas sejam claras, detalhadas e escritas em português do Brasil (pt-BR).
+```delphi
+procedure TF_Hos920.FormCreate(Sender: TObject);
+begin
+  Application.CreateForm(TD_Hos920_FB, D_Hos920_FB);
+  DataModule := D_Hos920_FB; // Onde 'DataModule' é a variável privada de controle na tela
+end;
+
+procedure TF_Hos920.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+  FreeAndNil(DataModule);
+  F_Hos920 := nil;
+  Action := caFree; // Garante liberação da tela da memória
+end;
+```
+
+---
+
+## 4. Componentes de UI e Diálogos
+
+- **Componentes Visuais**: Priorizar DevExpress e Raize sobre controles VCL padrão:
+  - Edição: `TcxTextEdit`, `TcxMaskEdit`, `TcxMemo`.
+  - Botões: `TcxButton`.
+  - Grids: `TcxGrid` com `TcxGridDBTableView`.
+  - Painéis / Barras: `TRzPanel`, `TRzStatusBar`.
+  - Componentes Internos Ki: `TKiDbEdit`, `TKiDbEditPesquisa`, `TKiEdit`.
+- **Mensagens e Confirmações**:
+  - `MensagemConf('Deseja realmente excluir este registro?')` para confirmações (retorna booleano).
+  - `MensagemAviso('Operação realizada com sucesso!')` para avisos.
+  - Declaradas em `P_Grl001` / `Mensagem`.
+
+---
+
+## 5. Formatação e Indentação
+
+- **Indentação padrão**: **2 espaços**, estritamente **sem tabulações (`\t`)**.
+- **Estrutura `begin..end`**:
+  - O `begin` avança **2 espaços** em relação à estrutura de controle (`if`, `while`, `for`, `try`, etc.).
+  - O código interno do bloco avança mais **2 espaços** (total de 4 espaços em relação à linha do comando).
+  - O `end` fica alinhado com o seu respectivo `begin`.
+- **Exemplo**:
+  ```delphi
+  while not Eof do
+    begin
+      if (Condicao) then
+        begin
+          ExecutarAcao;
+        end;
+    end;
+  ```
+- **Arquivos `.dfm`**: 2 espaços de recuo para cada nível de objeto/propriedade filha.
+
+---
+
+## 6. Diretrizes Estritas de Execução (Ferramentas Nativas)
+
+- **NUNCA usar comandos de terminal** (`powershell`, `cmd`, `bash`, etc.) para operações de busca, leitura, escrita ou inspeção de código no repositório.
+- Utilizar exclusivamente as ferramentas nativas do ambiente:
+  - Busca de texto/padrões: `grep_search`.
+  - Leitura de arquivos: `view_file`.
+  - Edição de arquivos: `replace_file_content`, `multi_replace_file_content`.
+  - Criação de arquivos: `write_to_file`.
+
+---
+
+## 7. Processo Obrigatório de Pensamento e Ação
+
+### Etapa 1: Entender Antes de Agir
+- Inspecionar a unit, tela (`.dfm`), DataModule ou classe envolvida antes de propor alterações.
+- **Regra de ouro: NUNCA inventar.**
+  - Se um campo, tabela, procedure, método de componente terceiro ou regra de negócio não estiver explícito no código ou documentação, **parar e perguntar**.
+  - Gatilhos de dúvida: regras de negócio ambíguas, nomes de campos não encontrados, propriedades de componentes terceiros não confirmadas, impactos em outras telas.
+
+### Etapa 2: Planejar
+Antes de implementar, apresentar um **roteiro claro** contendo:
+1. Objetivo da alteração em uma frase.
+2. Lista numerada de etapas de execução.
+3. Arquivos/units/DataModules afetados.
+4. Riscos, impactos transacionais (ex: necessidade de `Commit`/`Rollback`, locks) e dependências.
+
+### Etapa 3: Executar o Plano
+- Seguir o roteiro passo a passo.
+- Aplicar boas práticas de gerenciamento de memória no Delphi:
+  - Objetos criados dinamicamente **devem** ser liberados em blocos `try..finally` com `FreeAndNil` ou `Free`.
+  - Fechar e desvincular datasets adequadamente.
+  - Tratar transações com `try..except` garantindo `Commit` em caso de sucesso e `Rollback` em erro.
+- Manter consistência com o padrão existente do arquivo.
+- Se for identificada oportunidade de melhoria arquitetural (Clean Code / SOLID) em código legado, apresentar como sugestão sem forçar refatoração sem autorização prévia.
+- **Validação de Compilação Obrigatória (Skill `delphi-build-and-fix`)**:
+  Toda e qualquer alteração de código (`.pas`, `.dfm`, `.dpr`, `.dpk`, `.dproj`, `.inc`) DEVE ser sucedida por uma tentativa imediata de compilação via CLI (MSBuild/DCC). A tarefa só é considerada concluída quando o build retornar código de saída `0` (Success). Em caso de falha, diagnosticar os erros (`E[0-9]{4}`, `F[0-9]{4}`) e aplicar correções iterativamente na causa-raiz até obter sucesso.
+
+### Etapa 4: Confirmar a Manutenção (Obrigatório ao Final)
+Ao concluir a tarefa, fornecer resumo estruturado com:
+- O que foi modificado (arquivos, métodos, componentes).
+- O motivo técnico das decisões adotadas.
+- Status da compilação e resumo das correções de build (`delphi-build-and-fix` validado com exit code 0).
+- Suposições feitas (se houver alguma).
+- Sugestões de melhorias futuras identificadas.
+- Solicitar a confirmação e validação do usuário antes de finalizar.
+
+---
+
+## 8. Comunicação e Commits
+
+- Justificar tecnicamente as sugestões e decisões.
+- Ao redigir mensagens de commit (`git commit`), seguir a convenção de Conventional Commits em Português do Brasil (pt-BR), detalhando escopo, motivo, arquivos alterados e impacto (conforme a skill `commit-detalhado`).

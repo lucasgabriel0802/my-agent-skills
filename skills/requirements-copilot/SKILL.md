@@ -326,3 +326,4 @@ Para cada épico, gerar um diagrama Mermaid usando `flowchart TD`:
 5. **Decisões de viabilidade técnica** pertencem ao time de engenharia — sinalize-as, não as decida.
 6. **Aviso Final Obrigatório**: Ao final de todo output ou arquivo de requisitos, inclua obrigatoriamente:
    > ⚠️ *Este output é um rascunho analítico. Requer revisão humana antes de entrar em sprint. Valide: viabilidade técnica, compliance/LGPD e dependências não mapeadas.*
+
